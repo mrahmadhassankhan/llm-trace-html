@@ -1,0 +1,19 @@
+{
+  "name": "llm-trace-html",
+  "version": "1.0.0",
+  "description": "See every LLM call your app made: log OpenAI, Anthropic, Gemini and compatible calls to a JSONL file with one line of code, then turn the log into ONE self-contained HTML page with a timeline, tokens, latency, tool calls, errors and full prompts. Streaming-aware, secrets redacted, zero dependencies.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "bin": { "llm-trace-html": "bin/cli.js" },
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts", "bin", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test test/t.test.js" },
+  "keywords": ["llm", "trace", "tracing", "observability", "debug", "openai", "anthropic", "gemini", "html", "viewer", "jsonl", "latency", "tokens", "agent", "ai"],
+  "author": "Ahmad Hassan Khan",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mrahmadhassankhan/llm-trace-html.git" },
+  "homepage": "https://github.com/mrahmadhassankhan/llm-trace-html#readme",
+  "bugs": { "url": "https://github.com/mrahmadhassankhan/llm-trace-html/issues" },
+  "engines": { "node": ">=18" }
+}
