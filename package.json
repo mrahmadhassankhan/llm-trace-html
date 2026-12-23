@@ -7,7 +7,7 @@
   "types": "index.d.ts",
   "bin": { "llm-trace-html": "bin/cli.js" },
   "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
-  "files": ["index.js", "index.d.ts", "bin", "README.md", "LICENSE"],
+  "files": ["index.js", "index.d.ts", "bin", "viewer", "README.md", "LICENSE"],
   "scripts": { "test": "node --test test/t.test.js" },
   "keywords": ["llm", "trace", "tracing", "observability", "debug", "openai", "anthropic", "gemini", "html", "viewer", "jsonl", "latency", "tokens", "agent", "ai"],
   "author": "Ahmad Hassan Khan",

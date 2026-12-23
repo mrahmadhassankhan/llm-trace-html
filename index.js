@@ -1,5 +1,5 @@
 // llm-trace-html: log LLM calls to JSONL, render the log as one self-contained HTML page. Zero dependencies.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 const HOSTS = [
   [/api\.openai\.com|openrouter\.ai|api\.groq\.com|api\.together|api\.mistral\.ai|api\.deepseek\.com|api\.x\.ai|api\.fireworks\.ai|api\.perplexity\.ai|localhost:11434|:1234\/v1/i, 'openai'],
@@ -204,48 +204,25 @@ export function stats(records) {
 /** Safe for embedding inside a <script> tag. */
 function safeJson(v) { return JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); }
 
+const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+
+/** One self-contained HTML page for a list of records. */
 export function renderHtml(records, opts = {}) {
-  const title = (opts.title || 'LLM trace').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  const prices = opts.prices || null; // { "model-name": [inputPerMillion, outputPerMillion] }
-  const data = { records, stats: stats(records), prices };
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>
-:root{--bg:#0f0f0e;--p:#171715;--l:#2a2926;--t:#f3f1ea;--m:#8f8b82;--o:#f08a5d;--g:#6fcf97;--r:#ff7b7b;--b:#7cc4f0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 system-ui,sans-serif;padding:22px 28px 60px}
-h1{font:600 22px system-ui;margin:0 0 4px}.sub{color:var(--m);margin-bottom:18px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:12px 14px}.card b{display:block;font-size:22px}.card span{color:var(--m);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
-.bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}input,select{background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:8px;padding:7px 10px;font:inherit}input{flex:1;min-width:220px}
-.tl{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:12px 14px;margin-bottom:14px;overflow-x:auto}.tl .row{display:flex;align-items:center;height:20px;font-size:11px;color:var(--m)}.tl .lab{width:150px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl .trk{position:relative;flex:1;height:10px;min-width:500px}.tl .seg{position:absolute;height:10px;border-radius:3px;background:var(--o);min-width:2px;cursor:pointer}.tl .seg.err{background:var(--r)}
-.call{background:var(--p);border:1px solid var(--l);border-radius:12px;margin-bottom:8px}.call>summary{list-style:none;cursor:pointer;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.call>summary::-webkit-details-marker{display:none}
-.pill{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--l);color:var(--m)}.ok{color:var(--g)}.err{color:var(--r);border-color:#5a2b2b}.mono{font-family:ui-monospace,monospace}
-.body{padding:4px 14px 14px;border-top:1px solid var(--l)}.msg{margin-top:10px}.role{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--o);font-weight:600}pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;font:12.5px/1.5 ui-monospace,monospace;color:#d8d5cc;max-height:360px;overflow:auto}
-.tool{color:var(--b)}
-</style>
-<h1>${title}</h1><div class="sub" id="sub"></div><div class="cards" id="cards"></div>
-<div class="bar"><input id="q" placeholder="Search prompts, answers, tools, errors…"><select id="fm"><option value="">All models</option></select><select id="fs"><option value="">All calls</option><option value="err">Errors only</option><option value="tool">With tool calls</option></select></div>
-<div class="tl" id="tl"></div><div id="list"></div>
-<script>
-const D=${safeJson(data)};
-const R=D.records,esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const t0=Math.min(...R.map(r=>Date.parse(r.t))),t1=Math.max(...R.map(r=>Date.parse(r.t)+(r.ms||0)),t0+1);
-const fmt=n=>n==null?'-':n>=1000?(n/1000).toFixed(1)+'k':String(n);
-function cost(r){const p=D.prices&&D.prices[r.response?.model||r.request?.model];const u=r.response?.usage;return p&&u?((u.input||0)*p[0]+(u.output||0)*p[1])/1e6:null}
-const total=R.reduce((a,r)=>a+(cost(r)||0),0);
-document.getElementById('sub').textContent=R.length+' calls · '+new Date(t0).toLocaleString()+' to '+new Date(t1).toLocaleTimeString();
-const S=D.stats;document.getElementById('cards').innerHTML=[['Calls',S.calls],['Input tokens',fmt(S.input)],['Output tokens',fmt(S.output)],['Tool calls',S.tools],['Errors',S.errors],['Median latency',S.p50+' ms'],['Slowest 5%',S.p95+' ms']].concat(D.prices?[['Est. cost','$'+total.toFixed(4)]]:[]).map(([a,b])=>'<div class="card"><b>'+esc(b)+'</b><span>'+esc(a)+'</span></div>').join('');
-const models=[...new Set(R.map(r=>r.response?.model||r.request?.model).filter(Boolean))];document.getElementById('fm').innerHTML+=models.map(m=>'<option>'+esc(m)+'</option>').join('');
-function view(){const q=document.getElementById('q').value.toLowerCase(),fm=document.getElementById('fm').value,fs=document.getElementById('fs').value;
- const rows=R.map((r,i)=>[r,i]).filter(([r])=>{const m=r.response?.model||r.request?.model;if(fm&&m!==fm)return false;if(fs==='err'&&!r.error)return false;if(fs==='tool'&&!(r.response?.toolCalls?.length))return false;
-  if(q){const h=JSON.stringify([r.request,r.response,r.error]).toLowerCase();if(!h.includes(q))return false}return true});
- document.getElementById('tl').innerHTML=rows.map(([r,i])=>{const a=(Date.parse(r.t)-t0)/(t1-t0)*100,w=Math.max(.3,(r.ms||0)/(t1-t0)*100);return '<div class="row"><div class="lab">#'+(i+1)+' '+esc(r.response?.model||r.request?.model||r.provider)+'</div><div class="trk"><div class="seg'+(r.error?' err':'')+'" style="left:'+a+'%;width:'+w+'%" title="'+r.ms+' ms" onclick="document.getElementById(\\'c'+i+'\\').open=true;document.getElementById(\\'c'+i+'\\').scrollIntoView()"></div></div></div>'}).join('')||'<div class="sub">No calls match.</div>';
- document.getElementById('list').innerHTML=rows.map(([r,i])=>{const u=r.response?.usage,tc=r.response?.toolCalls||[];const c=cost(r);
-  return '<details class="call" id="c'+i+'"><summary><b>#'+(i+1)+'</b><span class="pill">'+esc(r.provider)+'</span><span>'+esc(r.response?.model||r.request?.model||'')+'</span><span class="pill '+(r.error?'err':'ok')+'">'+esc(r.error?r.error.slice(0,60):r.status)+'</span><span class="pill">'+r.ms+' ms'+(r.stream?' · stream, first byte '+r.ttfb+' ms':'')+'</span>'+(u?'<span class="pill">'+fmt(u.input)+' in / '+fmt(u.output)+' out'+(u.cached?' ('+fmt(u.cached)+' cached)':'')+'</span>':'')+(c!=null?'<span class="pill">$'+c.toFixed(5)+'</span>':'')+(tc.length?'<span class="pill tool">'+tc.length+' tool call'+(tc.length>1?'s':'')+'</span>':'')+'</summary><div class="body">'
-  +(r.request?.tools?.length?'<div class="msg"><div class="role">tools offered</div><pre>'+esc(r.request.tools.join(', '))+'</pre></div>':'')
-  +(r.request?.messages||[]).map(m=>'<div class="msg"><div class="role">'+esc(m.role)+'</div><pre>'+esc(m.text)+'</pre></div>').join('')
-  +(r.response?.text?'<div class="msg"><div class="role" style="color:var(--g)">answer'+(r.response.stop?' · '+esc(r.response.stop):'')+'</div><pre>'+esc(r.response.text)+'</pre></div>':'')
-  +tc.map(t=>'<div class="msg"><div class="role tool">tool call: '+esc(t.name)+'</div><pre>'+esc(t.args)+'</pre></div>').join('')
-  +(r.error?'<div class="msg"><div class="role" style="color:var(--r)">error</div><pre>'+esc(r.error)+'</pre></div>':'')
-  +'<div class="msg"><div class="role">request</div><pre>'+esc(r.url+'  '+JSON.stringify(r.request?.params||{}))+'</pre></div></div></details>'}).join('')}
-['q','fm','fs'].forEach(id=>document.getElementById(id).addEventListener('input',view));view();
-</script></html>`;
+  const title = opts.title || 'LLM trace';
+  const esc = (t) => t.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const data = { title, records, stats: stats(records), prices: opts.prices || null };
+  return `<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<style>${read('./viewer/style.css')}</style>
+<header><div><h1 id="title"></h1><div class="sub" id="sub"></div></div>
+<div class="tools"><button id="expand">Expand all</button><button id="collapse">Collapse all</button><button id="csv">Export CSV</button><button id="theme">Light / dark</button></div></header>
+<div class="cards" id="cards"></div>
+<div class="grid2" style="margin-top:12px"><div class="panel" id="ctx"></div><div class="panel" id="lat"></div></div>
+<div class="panel" id="models" style="margin-top:12px"></div>
+<div class="filters"><input id="q" placeholder="Search prompts, answers, tools, errors…   ( / )"><select id="fm"><option value="">All models</option></select>
+<select id="fs"><option value="">All calls</option><option value="err">Errors only</option><option value="tool">With tool calls</option><option value="dup">Duplicates and retries</option><option value="slow">Slowest 5%</option><option value="stream">Streaming only</option></select><span class="sub" id="count" style="align-self:center"></span></div>
+<h2>Timeline</h2><div class="tl" id="tl"></div>
+<h2>Calls</h2><div id="list"></div>
+<div class="kbd">Keys: <b>/</b> search · <b>j</b> / <b>k</b> next / previous call · <b>Enter</b> open or close it. Green NEW marks show what a call added to the conversation since the previous call.</div>
+<script id="trace-data" type="application/json">${safeJson(data)}</script>
+<script>${read('./viewer/app.js')}</script></html>`;
 }

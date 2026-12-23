@@ -20,11 +20,16 @@ npx llm-trace-html trace.jsonl -o trace.html     # then open trace.html in a bro
 
 ## What you see
 
-- Cards: calls, input and output tokens, tool calls, errors, median and slowest-5% latency (and estimated cost if you pass prices)
-- A timeline of all calls, so you can spot slow, sequential or failed calls at once
-- Every call expandable: system prompt, messages, tools offered, the answer, each tool call with its arguments, the error, and for streams the time to first byte
-- Search across all prompts and answers, filter by model, errors only, or calls with tool calls
-- Cached-token counts when the provider reports them
+- **Cards:** calls, input and output tokens, cached share, tool calls, errors, median and slowest-5% latency, tokens per second, and estimated cost if you pass prices
+- **Context size chart:** input tokens per call, so you see an agent's context grow (and the call where it explodes)
+- **Latency chart** and a **timeline** of all calls, with the time to first byte marked for streams
+- **By model** table: calls, tokens, average latency, errors, cost
+- **What is new in each call:** for agents, every call repeats the whole conversation. The viewer folds the messages shared with the previous call and marks only the new ones with a green NEW label
+- **Waste finder:** duplicate calls (the same request sent again) are flagged and costed, and retries after an error are labelled
+- Every call expandable: system prompt, messages, tools offered, the answer, each tool call with its arguments pretty-printed, the error
+- Search with highlighting, filters (model, errors, tool calls, duplicates, slowest 5%, streaming only)
+- Keyboard: `/` search, `j` / `k` next and previous call, `Enter` open or close
+- Light and dark theme, expand or collapse all, copy a call as JSON, export all calls as CSV
 
 ## Safe by default
 

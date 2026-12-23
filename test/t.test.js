@@ -148,7 +148,8 @@ test('renderHtml is self-contained and cannot be broken by hostile text', () => 
   assert.ok(!html.includes('</script><script>window.pwned'));
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
   assert.ok(!/<script[^>]+src=|<link[^>]+href=|https?:\/\/cdn/i.test(html));
-  assert.equal(html.match(/<script>/g).length, 1);
+  assert.equal((html.match(/<script/g) || []).length, 2); // the data block and the viewer, nothing else
+  assert.ok(html.includes('\\u003c/script\\u003e'));
 });
 
 test('CLI writes an html file from a jsonl file, and fails clearly on bad input', async () => {
